@@ -1,4 +1,4 @@
-// ***********************************************************************
+﻿// ***********************************************************************
 // Assembly         : OpenAC.Net.DFe.Core
 // Author           : RFTD
 // Created          : 08-16-2026
@@ -69,12 +69,22 @@ public static class DFeSerializerHelper
     /// <summary>
     /// Formata um valor de texto simples (string) para gravação no XML.
     /// </summary>
-    public static string? FormatValue_Str(object? value, int min, SerializerOptions options) => value?.ToString()?.Trim();
+    public static string? FormatValue_Str(object? value, int min, SerializerOptions options)
+    {
+        // Null omite campos opcionais; obrigatórios continuam sujeitos à validação do schema.
+        var text = value?.ToString()?.Trim();
+        return string.IsNullOrWhiteSpace(text) ? null : text;
+    }
 
     /// <summary>
     /// Formata um valor numérico textual contendo apenas dígitos (sem pontuação) para gravação no XML.
     /// </summary>
-    public static string? FormatValue_StrNumber(object? value, int min, SerializerOptions options) => value?.ToString()?.OnlyNumbers();
+    public static string? FormatValue_StrNumber(object? value, int min, SerializerOptions options)
+    {
+        // Ausência de texto não deve gerar uma tag numérica vazia.
+        var text = value?.ToString();
+        return string.IsNullOrWhiteSpace(text) ? null : text.OnlyNumbers();
+    }
 
     /// <summary>
     /// Formata um texto numérico preenchendo com zeros à esquerda até o tamanho mínimo exigido.
@@ -82,7 +92,8 @@ public static class DFeSerializerHelper
     public static string? FormatValue_StrNumberFill(object? value, int min, SerializerOptions options)
     {
         var str = value?.ToString();
-        return str == null ? null : (str.Length < min ? str.ZeroFill(min) : str);
+        // Não transforma um campo não informado em uma sequência artificial de zeros.
+        return string.IsNullOrWhiteSpace(str) ? null : (str.Length < min ? str.ZeroFill(min) : str);
     }
 
     /// <summary>

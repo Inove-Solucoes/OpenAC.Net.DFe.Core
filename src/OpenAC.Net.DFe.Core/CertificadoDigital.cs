@@ -1,4 +1,4 @@
-// ***********************************************************************
+﻿// ***********************************************************************
 // Assembly         : OpenAC.Net.DFe.Core
 // Author           : arezende
 // Created          : 07-27-2014
@@ -104,7 +104,8 @@ public static class CertificadoDigital
         Guard.Against<ArgumentNullException>(caminho.IsEmpty(), "Caminho do arquivo não poder ser nulo ou vazio !");
         Guard.Against<ArgumentException>(!File.Exists(caminho), "Arquivo do Certificado digital não encontrado !");
 
-        var cert = new X509Certificate2(caminho, senha, X509KeyStorageFlags.MachineKeySet);
+        // O A1 usa o perfil do usuário, sem instalação manual ou acesso às chaves da máquina.
+        var cert = new X509Certificate2(caminho, senha, X509KeyStorageFlags.UserKeySet);
         return cert;
     }
 
@@ -121,7 +122,8 @@ public static class CertificadoDigital
         Guard.Against<ArgumentNullException>(certificado == null, "O certificado não poder ser nulo !");
         Guard.Against<ArgumentException>(certificado.Length == 0, "O tamanhado do certificado não pode ser zero !");
 
-        var cert = new X509Certificate2(certificado, senha, X509KeyStorageFlags.MachineKeySet);
+        // O PFX do banco usa a mesma política do SysCartorio, sem persistência explícita da chave.
+        var cert = new X509Certificate2(certificado, senha, X509KeyStorageFlags.UserKeySet);
         return cert;
     }
 
