@@ -105,8 +105,11 @@ public static class CertificadoDigital
         Guard.Against<ArgumentException>(!File.Exists(caminho), "Arquivo do Certificado digital não encontrado !");
 
         // O A1 usa o perfil do usuário, sem instalação manual ou acesso às chaves da máquina.
-        var cert = new X509Certificate2(caminho, senha, X509KeyStorageFlags.UserKeySet);
-        return cert;
+#if NET9_0_OR_GREATER
+        return X509CertificateLoader.LoadPkcs12FromFile(caminho, senha, X509KeyStorageFlags.UserKeySet);
+#else
+        return new X509Certificate2(caminho, senha, X509KeyStorageFlags.UserKeySet);
+#endif
     }
 
     /// <summary>
@@ -123,8 +126,11 @@ public static class CertificadoDigital
         Guard.Against<ArgumentException>(certificado.Length == 0, "O tamanhado do certificado não pode ser zero !");
 
         // O PFX do banco usa a mesma política do SysCartorio, sem persistência explícita da chave.
-        var cert = new X509Certificate2(certificado, senha, X509KeyStorageFlags.UserKeySet);
-        return cert;
+#if NET9_0_OR_GREATER
+        return X509CertificateLoader.LoadPkcs12(certificado, senha, X509KeyStorageFlags.UserKeySet);
+#else
+        return new X509Certificate2(certificado, senha, X509KeyStorageFlags.UserKeySet);
+#endif
     }
 
 #if NETFULL
