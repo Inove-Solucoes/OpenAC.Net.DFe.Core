@@ -124,6 +124,34 @@ public class DFeHttpTransportTests
     }
 
     [Test]
+    public async Task ScopedTransportReusesItsPoolAndReleasesItOnDisposal()
+    {
+        using var server = new LocalServer(_ => 200);
+        var config = new HttpTestConfiguration();
+        var options = new DFeHttpTransportOptions(config.WebServices) { UseCookies = true };
+        using var transport = DFeHttpTransport.CreateScoped();
+
+        for (var index = 0; index < 2; index++)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, server.Url);
+            using var response = await transport.SendAsync(request, options);
+        }
+
+        transport.Dispose();
+        using var rejectedRequest = new HttpRequestMessage(HttpMethod.Get, server.Url);
+        await Assert.That(async () => await transport.SendAsync(rejectedRequest, options))
+            .Throws<ObjectDisposedException>();
+
+        using var nextTransport = DFeHttpTransport.CreateScoped();
+        using var nextRequest = new HttpRequestMessage(HttpMethod.Get, server.Url);
+        using var nextResponse = await nextTransport.SendAsync(nextRequest, options);
+        var requests = server.Requests.ToArray();
+        await Assert.That(requests.Length).IsEqualTo(3);
+        await Assert.That(requests[1]).Contains("Cookie: tenant=anterior");
+        await Assert.That(requests[2].Contains("Cookie:", StringComparison.OrdinalIgnoreCase)).IsFalse();
+    }
+
+    [Test]
     public async Task CookiesStayInsideTheTenantPool()
     {
         using var server = new LocalServer(_ => 200);

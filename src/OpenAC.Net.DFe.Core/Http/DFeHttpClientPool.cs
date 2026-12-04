@@ -8,10 +8,11 @@ using System.Threading;
 namespace OpenAC.Net.DFe.Core.Http;
 
 // Cada entrada possui o próprio certificado e permanece viva enquanto houver envios em andamento.
-internal sealed class DFeHttpClientPool
+internal sealed class DFeHttpClientPool : IDisposable
 {
     private readonly object sync = new();
     private readonly Dictionary<string, Entry> clients = new();
+    private bool disposed;
     internal static DFeHttpClientPool Instance { get; } = new();
 
     internal Lease Acquire(DFeHttpTransportOptions options, Uri endpoint)
@@ -19,12 +20,12 @@ internal sealed class DFeHttpClientPool
         var key = options.GetPoolKey(endpoint);
         lock (sync)
         {
+            if (disposed) throw new ObjectDisposedException(nameof(DFeHttpClientPool));
             var expired = new List<string>();
             foreach (var pair in clients)
             {
                 if (pair.Value.Expires > DateTime.UtcNow) continue;
-                pair.Value.Retired = true;
-                if (pair.Value.Active == 0) pair.Value.Dispose();
+                Retire(pair.Value);
                 expired.Add(pair.Key);
             }
 
@@ -39,6 +40,23 @@ internal sealed class DFeHttpClientPool
             entry.Active++;
             return new Lease(this, entry);
         }
+    }
+
+    public void Dispose()
+    {
+        lock (sync)
+        {
+            if (disposed) return;
+            disposed = true;
+            foreach (var entry in clients.Values) Retire(entry);
+            clients.Clear();
+        }
+    }
+
+    private static void Retire(Entry entry)
+    {
+        entry.Retired = true;
+        if (entry.Active == 0) entry.Dispose();
     }
 
     private static Entry CreateEntry(DFeHttpTransportOptions options)
@@ -69,7 +87,8 @@ internal sealed class DFeHttpClientPool
             if (certificate != null)
                 handler.SslOptions.ClientCertificates = new X509CertificateCollection { certificate };
 #else
-#if !NETFRAMEWORK
+#if !NETFRAMEWORK || NET48_OR_GREATER
+            // Configura o TLS no handler quando o runtime suporta esse controle por cliente.
             handler.SslProtocols = options.Protocols;
 #endif
             if (!options.ValidateServerCertificate)
